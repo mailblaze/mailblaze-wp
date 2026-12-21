@@ -9,7 +9,7 @@ if( ! defined( 'ABSPATH' ) ) {
 }
 
 if( ! defined( 'MB4WP_VERSION' ) ) {
-	define( 'MB4WP_VERSION', '1.1.1' );
+	define( 'MB4WP_VERSION', '1.3.0' );
 }
 
 if( ! defined( 'MB4WP_PLUGIN_DIR' ) ) {
