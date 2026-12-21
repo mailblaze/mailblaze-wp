@@ -114,13 +114,14 @@ class MB4WP_API_Client {
       'sslverify' => apply_filters( 'mb4wp_use_sslverify', true ),
     );
 
-    if( ! empty( $data ) ) {
-      if( in_array( $method, array( 'GET', 'DELETE' ) ) ) {
-        $url = add_query_arg( $data, $url );
-      } else {
-        $args['headers']['Content-Type'] = "application/x-www-form-urlencoded";
-        $args['body'] = $data;
-      }
+    $sends_body = in_array( $method, array( 'POST', 'PUT', 'PATCH' ), true );
+
+    if( $sends_body ) {
+      // Always attach a body on PUT/PATCH/POST so proxies do not return 411 Length Required.
+      $args['headers']['Content-Type'] = "application/x-www-form-urlencoded";
+      $args['body'] = ! empty( $data ) ? $data : array( '_' => '1' );
+    } elseif( ! empty( $data ) ) {
+      $url = add_query_arg( $data, $url );
     }
 
     /**

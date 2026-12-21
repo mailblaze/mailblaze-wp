@@ -246,6 +246,10 @@ class MB4WP_Forms_Admin {
 
 		$data['settings']['lists'] = array_filter( (array) $data['settings']['lists'] );
 
+		if( empty( $data['settings']['unsubscribe_scope'] ) || ! in_array( $data['settings']['unsubscribe_scope'], array( 'account', 'list' ), true ) ) {
+			$data['settings']['unsubscribe_scope'] = 'account';
+		}
+
 		/**
 		 * Filters the form data just before it is saved.
 		 *

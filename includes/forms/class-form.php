@@ -361,7 +361,8 @@ class MB4WP_Form {
         $form = $this;
         $errors = array();
 
-        if( empty( $this->config['lists'] ) ) {
+        $account_unsubscribe = ( $this->get_action() === 'unsubscribe' && $this->get_unsubscribe_scope() === 'account' );
+        if( empty( $this->config['lists'] ) && ! $account_unsubscribe ) {
             $errors[] = 'no_lists_selected';
         }
 
@@ -599,6 +600,23 @@ class MB4WP_Form {
      */
     public function get_action() {
         return $this->config['action'];
+    }
+
+    /**
+     * Unsubscribe scope for this form.
+     *
+     * Account-level is the default. List-level stays available.
+     *
+     * @return string account|list
+     */
+    public function get_unsubscribe_scope() {
+        $scope = isset( $this->settings['unsubscribe_scope'] ) ? $this->settings['unsubscribe_scope'] : 'account';
+
+        if( ! in_array( $scope, array( 'account', 'list' ), true ) ) {
+            $scope = 'account';
+        }
+
+        return $scope;
     }
 
     /**
