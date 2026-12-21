@@ -90,6 +90,7 @@ class ComposerStaticInitabc72b64e84efd76b3cb10d2a10a9768
         'MB4WP_Registration_Form_Integration' => __DIR__ . '/../..' . '/integrations/wp-registration-form/class-registration-form.php',
         'MB4WP_Request' => __DIR__ . '/../..' . '/includes/class-request.php',
         'MB4WP_Tools' => __DIR__ . '/../..' . '/includes/class-tools.php',
+        'MB4WP_Unsubscribe_Shortcode' => __DIR__ . '/../..' . '/includes/class-unsubscribe-shortcode.php',
         'MB4WP_Update_Optin' => __DIR__ . '/../..' . '/includes/admin/class-update-optin.php',
         'MB4WP_Upgrade_Routines' => __DIR__ . '/../..' . '/includes/admin/class-upgrade-routines.php',
         'MB4WP_Usage_Tracking' => __DIR__ . '/../..' . '/includes/admin/class-usage-tracking.php',

@@ -69,6 +69,7 @@ return array(
     'MB4WP_Registration_Form_Integration' => $baseDir . '/integrations/wp-registration-form/class-registration-form.php',
     'MB4WP_Request' => $baseDir . '/includes/class-request.php',
     'MB4WP_Tools' => $baseDir . '/includes/class-tools.php',
+    'MB4WP_Unsubscribe_Shortcode' => $baseDir . '/includes/class-unsubscribe-shortcode.php',
     'MB4WP_Update_Optin' => $baseDir . '/includes/admin/class-update-optin.php',
     'MB4WP_Upgrade_Routines' => $baseDir . '/includes/admin/class-upgrade-routines.php',
     'MB4WP_Usage_Tracking' => $baseDir . '/includes/admin/class-usage-tracking.php',
