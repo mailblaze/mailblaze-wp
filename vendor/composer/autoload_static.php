@@ -40,6 +40,7 @@ class ComposerStaticInitabc72b64e84efd76b3cb10d2a10a9768
         'MB4WP_Admin_Review_Notice' => __DIR__ . '/../..' . '/includes/admin/class-review-notice.php',
         'MB4WP_Admin_Texts' => __DIR__ . '/../..' . '/includes/admin/class-admin-texts.php',
         'MB4WP_Admin_Tools' => __DIR__ . '/../..' . '/includes/admin/class-admin-tools.php',
+        'MB4WP_Admin_Subscribers' => __DIR__ . '/../..' . '/includes/admin/class-admin-subscribers.php',
         'MB4WP_AffiliateWP_Integration' => __DIR__ . '/../..' . '/integrations/affiliatewp/class-affiliatewp.php',
         'MB4WP_Array_Bag' => __DIR__ . '/../..' . '/includes/class-array-bag.php',
         'MB4WP_BuddyPress_Integration' => __DIR__ . '/../..' . '/integrations/buddypress/class-buddypress.php',

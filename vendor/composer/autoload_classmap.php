@@ -19,6 +19,7 @@ return array(
     'MB4WP_Admin_Review_Notice' => $baseDir . '/includes/admin/class-review-notice.php',
     'MB4WP_Admin_Texts' => $baseDir . '/includes/admin/class-admin-texts.php',
     'MB4WP_Admin_Tools' => $baseDir . '/includes/admin/class-admin-tools.php',
+    'MB4WP_Admin_Subscribers' => $baseDir . '/includes/admin/class-admin-subscribers.php',
     'MB4WP_AffiliateWP_Integration' => $baseDir . '/integrations/affiliatewp/class-affiliatewp.php',
     'MB4WP_Array_Bag' => $baseDir . '/includes/class-array-bag.php',
     'MB4WP_BuddyPress_Integration' => $baseDir . '/integrations/buddypress/class-buddypress.php',
