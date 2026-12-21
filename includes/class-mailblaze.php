@@ -141,7 +141,45 @@ class MB4WP_MailBlaze {
 	}
 
 	/**
-	* Changes the subscriber status to "unsubscribed" 
+	* Normalise an email address before talking to the API.
+	*
+	* @param string $email_address
+	*
+	* @return string
+	*/
+	public function normalize_email( $email_address ) {
+		return $this->get_api()->normalize_email( $email_address );
+	}
+
+	/**
+	* Account-level unsubscribe: blacklist the address and unsubscribe it from every list.
+	*
+	* @param string $email_address
+	* @param string $reason
+	*
+	* @return boolean
+	*/
+	public function account_unsubscribe( $email_address, $reason = '' ) {
+		$this->reset_error();
+		$email_address = $this->normalize_email( $email_address );
+
+		try {
+			$this->get_api()->account_unsubscribe( $email_address, $reason );
+			$this->log_debug( sprintf( 'Account unsubscribe succeeded for %s', $email_address ) );
+		} catch( MB4WP_API_Exception $e ) {
+			return $this->store_api_error( $e, 'Account unsubscribe failed' );
+		} catch( Throwable $e ) {
+			return $this->store_unexpected_error( $e, 'Account unsubscribe failed' );
+		}
+
+		return true;
+	}
+
+	/**
+	* Changes the subscriber status to "unsubscribed" on one list.
+	*
+	* Looks up the subscriber UID, then calls PUT .../unsubscribe.
+	* Addresses that are not on the list, or already unsubscribed, are treated as success.
 	*
 	* @param string $list_id
 	* @param string $email_address
@@ -150,19 +188,98 @@ class MB4WP_MailBlaze {
 	*/
 	public function list_unsubscribe( $list_id, $email_address ) {
 		$this->reset_error();
+		$email_address = $this->normalize_email( $email_address );
 
 		try {
-			$this->get_api()->update_list_member( $list_id, $email_address, array( 'status' => 'unsubscribed' ) );
+			$member = $this->get_api()->search_list_subscriber( $list_id, $email_address );
+
+			if( empty( $member ) || empty( $member->subscriber_uid ) ) {
+				$this->log_debug( sprintf( 'List unsubscribe skipped: %s is not on list %s', $email_address, $list_id ) );
+				return true;
+			}
+
+			$status = isset( $member->status ) ? strtolower( (string) $member->status ) : '';
+			if( in_array( $status, array( 'unsubscribed', 'blacklisted' ), true ) ) {
+				$this->log_debug( sprintf( 'List unsubscribe skipped: %s is already %s on list %s', $email_address, $status, $list_id ) );
+				return true;
+			}
+
+			$this->get_api()->unsubscribe_list_subscriber( $list_id, $member->subscriber_uid );
+			$this->log_debug( sprintf( 'List unsubscribe succeeded for %s on list %s', $email_address, $list_id ) );
 		} catch( MB4WP_API_Resource_Not_Found_Exception $e ) {
-			// if email wasn't even on the list: great.
+			$this->log_debug( sprintf( 'List unsubscribe skipped: %s was not found on list %s', $email_address, $list_id ) );
 			return true;
 		} catch( MB4WP_API_Exception $e ) {
-			$this->error_code = $e->getCode();
-			$this->error_message = $e;
-			return false;
+			return $this->store_api_error( $e, sprintf( 'List unsubscribe failed on list %s', $list_id ) );
+		} catch( Throwable $e ) {
+			return $this->store_unexpected_error( $e, sprintf( 'List unsubscribe failed on list %s', $list_id ) );
 		}
 
 		return true;
+	}
+
+	/**
+	* Look up an address across every list on the account.
+	*
+	* @param string $email_address
+	*
+	* @return array
+	*/
+	public function find_subscriber_across_lists( $email_address ) {
+		$this->reset_error();
+
+		try {
+			return $this->get_api()->find_subscriber_across_lists( $email_address );
+		} catch( MB4WP_API_Exception $e ) {
+			$this->store_api_error( $e, 'Cross-list subscriber lookup failed' );
+			return array();
+		} catch( Throwable $e ) {
+			$this->store_unexpected_error( $e, 'Cross-list subscriber lookup failed' );
+			return array();
+		}
+	}
+
+	/**
+	* Fetch full subscriber details for a list member.
+	*
+	* @param string $list_id
+	* @param string $subscriber_uid
+	*
+	* @return object|null
+	*/
+	public function get_subscriber_details( $list_id, $subscriber_uid ) {
+		$this->reset_error();
+
+		try {
+			return $this->get_api()->get_subscriber( $list_id, $subscriber_uid );
+		} catch( MB4WP_API_Exception $e ) {
+			$this->store_api_error( $e, 'Subscriber details lookup failed' );
+			return null;
+		} catch( Throwable $e ) {
+			$this->store_unexpected_error( $e, 'Subscriber details lookup failed' );
+			return null;
+		}
+	}
+
+	/**
+	* Fetch custom fields for a list.
+	*
+	* @param string $list_id
+	*
+	* @return array
+	*/
+	public function get_list_fields( $list_id ) {
+		$this->reset_error();
+
+		try {
+			return $this->get_api()->get_list_merge_fields( $list_id );
+		} catch( MB4WP_API_Exception $e ) {
+			$this->store_api_error( $e, 'List fields lookup failed' );
+			return array();
+		} catch( Throwable $e ) {
+			$this->store_unexpected_error( $e, 'List fields lookup failed' );
+			return array();
+		}
 	}
 
 	/**
@@ -555,6 +672,66 @@ class MB4WP_MailBlaze {
 	*/
 	private function get_api() {
 		return mb4wp( 'api' );
+	}
+
+	/**
+	* Store a clean API error without leaking the API key.
+	*
+	* @param MB4WP_API_Exception $exception
+	* @param string $context
+	*
+	* @return boolean
+	*/
+	private function store_api_error( $exception, $context ) {
+		$api_code = '';
+		if( method_exists( $this->get_api(), 'get_exception_api_code' ) ) {
+			$api_code = $this->get_api()->get_exception_api_code( $exception );
+		}
+
+		$http_code = $exception->getCode();
+		$this->error_code = $api_code !== '' ? $api_code : ( $http_code ? $http_code : 'connection_error' );
+		$this->error_message = $exception->getMessage();
+		$this->log_error( sprintf( '%s: %s %s', $context, $this->error_code, $this->error_message ) );
+
+		return false;
+	}
+
+	/**
+	* Store an unexpected error so the front end never fatals.
+	*
+	 * @param Throwable $exception
+	 * @param string $context
+	 *
+	 * @return boolean
+	 */
+	private function store_unexpected_error( $exception, $context ) {
+		$this->error_code = $exception->getCode() ? $exception->getCode() : 'error';
+		$this->error_message = $exception->getMessage();
+		$this->log_error( sprintf( '%s: %s', $context, $this->error_message ) );
+
+		return false;
+	}
+
+	/**
+	* @param string $message
+	*/
+	private function log_debug( $message ) {
+		try {
+			mb4wp( 'log' )->debug( $message );
+		} catch( Exception $e ) {
+			// Logging must never break unsubscribe handling.
+		}
+	}
+
+	/**
+	* @param string $message
+	*/
+	private function log_error( $message ) {
+		try {
+			mb4wp( 'log' )->error( $message );
+		} catch( Exception $e ) {
+			// Logging must never break unsubscribe handling.
+		}
 	}
 
 }

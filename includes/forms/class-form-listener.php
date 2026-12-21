@@ -223,17 +223,31 @@ class MB4WP_Form_Listener {
 
 		$mailblaze = new MB4WP_MailBlaze();
 		$log = $this->get_log();
-		$result = null;
+		$result = true;
 		$data = $form->get_data();
+		$email = isset( $data['EMAIL'] ) ? $mailblaze->normalize_email( $data['EMAIL'] ) : '';
+		$scope = $form->get_unsubscribe_scope();
 
-		// unsubscribe from each list
-		foreach( $form->get_lists() as $list_id ) {
-			$result = $mailblaze->list_unsubscribe( $list_id, $data['EMAIL'] );
+		try {
+			if( $scope === 'list' ) {
+				foreach( $form->get_lists() as $list_id ) {
+					$list_result = $mailblaze->list_unsubscribe( $list_id, $email );
+					if( ! $list_result ) {
+						$result = false;
+						break;
+					}
+				}
+			} else {
+				$result = $mailblaze->account_unsubscribe( $email );
+			}
+		} catch( Throwable $e ) {
+			$result = false;
+			$log->error( sprintf( 'Form %d > MailBlaze API error: %s', $form->ID, $e->getMessage() ) );
 		}
 
 		if( ! $result ) {
 			$form->add_notice( $form->messages['error'], 'error' );
-			$log->error( sprintf( 'Form %d > MailBlaze API error: %s', $form->ID, $mailblaze->get_error_message() ) );
+			$log->error( sprintf( 'Form %d > MailBlaze API error: %s %s', $form->ID, $mailblaze->get_error_code(), $mailblaze->get_error_message() ) );
 
 			// bail
 			return;
@@ -242,7 +256,7 @@ class MB4WP_Form_Listener {
 		// Success! Unsubscribed.
 		$form->last_event = 'unsubscribed';
 		$form->add_notice( $form->messages['unsubscribed'], 'notice' );
-		$log->info( sprintf( "Form %d > Successfully unsubscribed %s", $form->ID, $data['EMAIL'] ) );
+		$log->info( sprintf( "Form %d > Successfully unsubscribed %s (%s)", $form->ID, $email, $scope ) );
 
 
 		/**
@@ -253,7 +267,7 @@ class MB4WP_Form_Listener {
 		 * @param MB4WP_Form $form Instance of the submitted form.
 		 * @param string $email
 		 */
-		do_action( 'mb4wp_form_unsubscribed', $form, $data['EMAIL'] );
+		do_action( 'mb4wp_form_unsubscribed', $form, $email );
 	}
 
 	/**
