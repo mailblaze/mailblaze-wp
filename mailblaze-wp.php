@@ -100,6 +100,9 @@ function _mb4wp_load_plugin() {
 			$forms_admin = new MB4WP_Forms_Admin( $messages, $mailblaze );
 			$forms_admin->add_hooks();
 
+			$subscribers_admin = new MB4WP_Admin_Subscribers( $messages, $mailblaze, $admin_tools );
+			$subscribers_admin->add_hooks();
+
 			$integrations_admin = new MB4WP_Integration_Admin( $mb4wp['integrations'], $messages, $mailblaze );
 			$integrations_admin->add_hooks();
 		}

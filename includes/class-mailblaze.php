@@ -273,6 +273,16 @@ class MB4WP_MailBlaze {
 
 		try {
 			return $this->get_api()->get_list_merge_fields( $list_id );
+		} catch( MB4WP_API_Resource_Not_Found_Exception $e ) {
+			$api_code = '';
+			if( method_exists( $this->get_api(), 'get_exception_api_code' ) ) {
+				$api_code = $this->get_api()->get_exception_api_code( $e );
+			}
+			if( $api_code === '' || $api_code === '140.002' ) {
+				return array();
+			}
+			$this->store_api_error( $e, 'List fields lookup failed' );
+			return array();
 		} catch( MB4WP_API_Exception $e ) {
 			$this->store_api_error( $e, 'List fields lookup failed' );
 			return array();
@@ -280,6 +290,57 @@ class MB4WP_MailBlaze {
 			$this->store_unexpected_error( $e, 'List fields lookup failed' );
 			return array();
 		}
+	}
+
+	/**
+	* Fetch every list on the account, following pagination.
+	*
+	* @return array
+	*/
+	public function get_all_lists() {
+		$this->reset_error();
+
+		try {
+			return $this->get_api()->get_all_lists();
+		} catch( MB4WP_API_Exception $e ) {
+			$this->store_api_error( $e, 'Account lists lookup failed' );
+			return array();
+		} catch( Throwable $e ) {
+			$this->store_unexpected_error( $e, 'Account lists lookup failed' );
+			return array();
+		}
+	}
+
+	/**
+	* Update a list subscriber. Sends EMAIL plus the supplied field tags only.
+	*
+	* @param string $list_id
+	* @param string $subscriber_uid
+	* @param array  $fields Must include EMAIL.
+	*
+	* @return boolean
+	*/
+	public function update_subscriber_details( $list_id, $subscriber_uid, array $fields ) {
+		$this->reset_error();
+
+		if( empty( $fields['EMAIL'] ) ) {
+			$this->error_code = 'missing_email';
+			$this->error_message = 'Please provide the subscriber email address.';
+			return false;
+		}
+
+		$fields['EMAIL'] = $this->normalize_email( $fields['EMAIL'] );
+
+		try {
+			$this->get_api()->update_list_member( $list_id, $subscriber_uid, $fields );
+			$this->log_debug( sprintf( 'Subscriber details updated for %s on list %s', $fields['EMAIL'], $list_id ) );
+		} catch( MB4WP_API_Exception $e ) {
+			return $this->store_api_error( $e, sprintf( 'Subscriber details update failed on list %s', $list_id ) );
+		} catch( Throwable $e ) {
+			return $this->store_unexpected_error( $e, sprintf( 'Subscriber details update failed on list %s', $list_id ) );
+		}
+
+		return true;
 	}
 
 	/**
