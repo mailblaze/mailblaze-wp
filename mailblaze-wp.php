@@ -3,7 +3,7 @@
 Plugin Name: Mail Blaze for WP
 Plugin URI: https://www.mailblaze.com/support/connect-with-wordpress
 Description: Mail Blaze the ability for your website visitors to sign up to your lists on the Mail Blaze email marketing platform.
-Version: 1.2.3
+Version: 1.3.0
 Author: Mail Blaze
 Author URI: https://www.mailblaze.com
 Text Domain: mailblaze-wp
@@ -47,10 +47,13 @@ function _mb4wp_load_plugin() {
 	}	
 
 	// bootstrap the core plugin
-	define( 'MB4WP_VERSION', '1.1.1' );
+	define( 'MB4WP_VERSION', '1.3.0' );
 	define( 'MB4WP_PLUGIN_DIR', dirname( __FILE__ ) . '/' );
 	define( 'MB4WP_PLUGIN_URL', plugins_url( '/' , __FILE__ ) );
 	define( 'MB4WP_PLUGIN_FILE', __FILE__ );
+
+	require_once MB4WP_PLUGIN_DIR . 'includes/update-checker.php';
+	mb4wp_register_update_checker();
 
 	// load autoloader if function not yet exists (for compat with sitewide autoloader)
 	if( ! function_exists( 'mb4wp' ) ) {
