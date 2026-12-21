@@ -1,6 +1,12 @@
 Changelog
 =========
 
+Unreleased (MBDI-1345):
+- Add the [mb4wp_unsubscribe] shortcode. Account-level unsubscribe is the default; list-level mode is optional.
+- Add Mail Blaze → Settings → Unsubscribe for default mode, lists, confirmation, messages, and redirect.
+- Instant unsubscribe is the default. Email confirmation can be required in settings or with confirm="yes".
+- Protect the shortcode with a nonce, honeypot, per-IP and per-email rate limits, and optional reCAPTCHA v3 keys from existing forms.
+
 Unreleased (MBDI-1343):
 - Fix the form unsubscribe action so it looks up the subscriber UID and calls the list unsubscribe endpoint.
 - Add account-level unsubscribe via POST /subscribers/unsubscribe. Account level is the default for unsubscribe forms; list level remains available in form settings.

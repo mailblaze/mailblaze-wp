@@ -70,6 +70,10 @@ function _mb4wp_load_plugin() {
 	$mb4wp['forms'] = new MB4WP_Form_Manager();
 	$mb4wp['forms']->add_hooks();
 
+	require_once MB4WP_PLUGIN_DIR . 'includes/class-unsubscribe-shortcode.php';
+	$mb4wp['unsubscribe'] = new MB4WP_Unsubscribe_Shortcode();
+	$mb4wp['unsubscribe']->add_hooks();
+
 	// integration core
 	$mb4wp['integrations'] = new MB4WP_Integration_Manager();
 	$mb4wp['integrations']->add_hooks();

@@ -19,6 +19,7 @@ if( ! defined( 'MB4WP_PLUGIN_DIR' ) ) {
 $GLOBALS['mb4wp_test_http_queue'] = array();
 $GLOBALS['mb4wp_test_http_calls'] = array();
 $GLOBALS['mb4wp_test_logs'] = array();
+$GLOBALS['mb4wp_test_filters'] = array();
 $GLOBALS['mb4wp_test_api_key'] = 'test-api-key-do-not-log';
 
 class WP_Error {
@@ -40,6 +41,14 @@ class WP_Error {
 }
 
 function apply_filters( $tag, $value, ...$args ) {
+	if( empty( $GLOBALS['mb4wp_test_filters'][ $tag ] ) ) {
+		return $value;
+	}
+
+	foreach( $GLOBALS['mb4wp_test_filters'][ $tag ] as $callback ) {
+		$value = call_user_func_array( $callback, array_merge( array( $value ), $args ) );
+	}
+
 	return $value;
 }
 
@@ -47,9 +56,17 @@ function maybe_unserialize( $value ) {
 	return $value;
 }
 
-function add_query_arg( $args, $url ) {
-	$separator = ( strpos( $url, '?' ) === false ) ? '?' : '&';
-	return $url . $separator . http_build_query( $args );
+function add_query_arg( ...$args ) {
+	if( isset( $args[0] ) && is_array( $args[0] ) ) {
+		$query = $args[0];
+		$url = isset( $args[1] ) ? $args[1] : '';
+	} else {
+		$query = array( $args[0] => isset( $args[1] ) ? $args[1] : '' );
+		$url = isset( $args[2] ) ? $args[2] : '';
+	}
+
+	$separator = ( strpos( (string) $url, '?' ) === false ) ? '?' : '&';
+	return $url . $separator . http_build_query( $query );
 }
 
 function get_bloginfo( $show = '' ) {
