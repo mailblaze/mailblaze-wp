@@ -327,7 +327,7 @@ function wp_remote_get( $url, $args = array() ) {
 	}
 
 	if( strpos( $path, '/contents/readme.txt' ) !== false ) {
-		$readme = "=== Mail Blaze for WP ===\nStable tag: {$remote}\n\nSimulated release.\n\n== Description ==\n\nSimulated details.\n\n== Changelog ==\n\n= {$remote} =\n* Simulated release notes for the details view.\n";
+		$readme = "=== Mail Blaze for WP ===\nRequires at least: 4.1\nTested up to: 6.8\nStable tag: {$remote}\n\nSimulated release.\n\n== Description ==\n\nSimulated details.\n\n== Changelog ==\n\n= {$remote} =\n* Simulated release notes for the details view.\n";
 		return mb4wp_json_response( array(
 			'encoding' => 'base64',
 			'content' => base64_encode( $readme ),
@@ -438,6 +438,13 @@ if( isset( $info->sections['changelog'] ) ) {
 	$changelog = $info->sections['changelog'];
 }
 mb4wp_assert_contains( 'Simulated release notes for the details view.', $changelog, 'View details changelog comes from readme.txt' );
+mb4wp_assert_same( '6.8', $info->tested, 'View details tested-up-to comes from readme.txt' );
+
+require_once $plugin_root . '/plugin-update-checker/vendor/PucReadmeParser.php';
+$local_readme = ( new PucReadmeParser() )->parse_readme( $plugin_root . '/readme.txt' );
+mb4wp_assert_same( '6.8', $local_readme['tested_up_to'], 'shipped readme is tested up to 6.8' );
+mb4wp_assert_same( '1.3.0', $local_readme['stable_tag'], 'shipped readme stable tag is 1.3.0' );
+mb4wp_assert_contains( 'Mail Blaze → Subscribers', $local_readme['sections']['changelog'], '1.3.0 changelog is included for View details' );
 mb4wp_assert_same( $settings_before, $GLOBALS['mb4wp_plugin_options'], 'update check does not alter plugin settings or API key' );
 mb4wp_assert_same( array(), $GLOBALS['mb4wp_update_warnings'], 'successful update check produces no PHP warnings' );
 
@@ -516,5 +523,6 @@ foreach( $names as $name ) {
 mb4wp_assert_contains( 'Version: 1.3.0', $zip_header, 'ZIP plugin header version' );
 mb4wp_assert_contains( "define( 'MB4WP_VERSION', '1.3.0' );", $zip_header, 'ZIP MB4WP_VERSION constant' );
 mb4wp_assert_contains( 'Stable tag: 1.3.0', $zip_readme, 'ZIP readme stable tag' );
+mb4wp_assert_contains( 'Tested up to: 6.8', $zip_readme, 'ZIP readme tested up to' );
 
 echo "ok auto-updater\n";

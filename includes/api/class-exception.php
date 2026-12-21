@@ -50,6 +50,77 @@ class MB4WP_API_Exception extends Exception {
     }
 
     /**
+     * Message safe to show to a site admin.
+     *
+     * Prefers the Mail Blaze JSON `error` field. A bare HTTP reason such as
+     * "OK" is not treated as an explanation of a non-JSON body.
+     *
+     * @return string
+     */
+    public function get_public_message() {
+        $from_body = $this->flatten_error( $this->response_error_value() );
+        if( $from_body !== '' ) {
+            return $from_body;
+        }
+
+        $message = trim( (string) $this->getMessage() );
+        if( $message === '' || strcasecmp( $message, 'OK' ) === 0 ) {
+            return 'Mail Blaze returned an unreadable response.';
+        }
+
+        return $message;
+    }
+
+    /**
+     * @return mixed
+     */
+    protected function response_error_value() {
+        if( is_object( $this->response_data ) && isset( $this->response_data->error ) ) {
+            return $this->response_data->error;
+        }
+
+        if( is_array( $this->response_data ) && isset( $this->response_data['error'] ) ) {
+            return $this->response_data['error'];
+        }
+
+        return null;
+    }
+
+    /**
+     * @param mixed $error
+     *
+     * @return string
+     */
+    protected function flatten_error( $error ) {
+        if( is_string( $error ) || is_numeric( $error ) ) {
+            return trim( (string) $error );
+        }
+
+        if( is_object( $error ) ) {
+            $error = (array) $error;
+        }
+
+        if( ! is_array( $error ) ) {
+            return '';
+        }
+
+        $parts = array();
+        foreach( $error as $key => $value ) {
+            $text = $this->flatten_error( $value );
+            if( $text === '' ) {
+                continue;
+            }
+            if( is_string( $key ) && ! is_numeric( $key ) ) {
+                $parts[] = $key . ': ' . $text;
+            } else {
+                $parts[] = $text;
+            }
+        }
+
+        return trim( implode( ' ', $parts ) );
+    }
+
+    /**
      * @return string
      */
     public function __toString() {

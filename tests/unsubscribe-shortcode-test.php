@@ -31,6 +31,18 @@ if( ! function_exists( 'esc_html__' ) ) {
 	}
 }
 
+if( ! function_exists( 'esc_html' ) ) {
+	function esc_html( $text ) {
+		return (string) $text;
+	}
+}
+
+if( ! function_exists( 'esc_attr' ) ) {
+	function esc_attr( $text ) {
+		return (string) $text;
+	}
+}
+
 function add_filter( $tag, $callback ) {
 	$GLOBALS['mb4wp_test_filters'][ $tag ][] = $callback;
 }
@@ -222,7 +234,8 @@ mb4wp_unsub_reset();
 mb4wp_unsub_queue_account_ok();
 $result = $handler->process_submission( mb4wp_unsub_request( ' Person@Example.COM ' ) );
 mb4wp_unsub_assert( $result['type'] === 'success', 'instant account unsubscribe returns success' );
-mb4wp_unsub_assert( $result['message'] === 'You have been unsubscribed.', 'instant account unsubscribe uses the default success message' );
+mb4wp_unsub_assert( $result['message'] === 'If that email address is subscribed, it has been unsubscribed.', 'instant account unsubscribe uses enumeration-safe copy' );
+mb4wp_unsub_assert( ! empty( $result['show_form'] ) && empty( $result['hide_form'] ), 'success keeps the form available for another address' );
 mb4wp_unsub_assert( mb4wp_unsub_called_account(), 'instant default calls POST /subscribers/unsubscribe' );
 mb4wp_unsub_assert( empty( $GLOBALS['mb4wp_test_mails'] ), 'instant default does not send a confirmation email' );
 
@@ -291,7 +304,8 @@ update_option( 'mb4wp_unsubscribe', array(
 	'confirm' => 1,
 ) );
 $confirm = $handler->process_submission( mb4wp_unsub_request( 'person@example.com' ) );
-mb4wp_unsub_assert( $confirm['message'] === "If this address is subscribed, we've sent a confirmation email.", 'confirmation mode shows the neutral confirmation message' );
+mb4wp_unsub_assert( $confirm['message'] === "If that email address is subscribed, we've sent a confirmation email.", 'confirmation mode shows the neutral confirmation message' );
+mb4wp_unsub_assert( ! empty( $confirm['show_form'] ), 'confirmation mode keeps the form available' );
 mb4wp_unsub_assert( count( $GLOBALS['mb4wp_test_mails'] ) === 1, 'confirmation mode sends one wp_mail message' );
 mb4wp_unsub_assert( empty( $GLOBALS['mb4wp_test_http_calls'] ), 'confirmation mode does not call the API before the link is clicked' );
 mb4wp_unsub_assert( $GLOBALS['mb4wp_test_mails'][0]['to'] === 'person@example.com', 'confirmation email is addressed to the submitted address' );
@@ -333,7 +347,7 @@ mb4wp_unsub_reset();
 update_option( 'mb4wp_unsubscribe', array( 'confirm' => 1 ) );
 $GLOBALS['mb4wp_test_mail_ok'] = false;
 $mail_fail = $handler->process_submission( mb4wp_unsub_request( 'person@example.com' ) );
-mb4wp_unsub_assert( $mail_fail['message'] === "If this address is subscribed, we've sent a confirmation email.", 'wp_mail failure still shows the neutral confirmation message' );
+mb4wp_unsub_assert( $mail_fail['message'] === "If that email address is subscribed, we've sent a confirmation email.", 'wp_mail failure still shows the neutral confirmation message' );
 $logged_mail = false;
 foreach( $GLOBALS['mb4wp_test_logs'] as $entry ) {
 	if( $entry['level'] === 'error' && strpos( $entry['message'], 'wp_mail' ) !== false ) {
@@ -416,6 +430,93 @@ mb4wp_unsub_assert( $menu[0]['slug'] === 'unsubscribe' && $menu[0]['capability']
 
 // [mb4wp_form] regression
 mb4wp_unsub_assert( MB4WP_Form_Output_Manager::SHORTCODE === 'mb4wp_form', '[mb4wp_form] shortcode name is unchanged' );
+
+// Saved copies of the old defaults are rewritten to the enumeration-safe lines.
+mb4wp_unsub_reset();
+update_option( 'mb4wp_unsubscribe', array(
+	'success_message' => 'You have been unsubscribed.',
+	'confirmation_message' => "If this address is subscribed, we've sent a confirmation email.",
+) );
+$migrated = $handler->get_settings();
+mb4wp_unsub_assert( $migrated['success_message'] === 'If that email address is subscribed, it has been unsubscribed.', 'old success copy is replaced' );
+mb4wp_unsub_assert( $migrated['confirmation_message'] === "If that email address is subscribed, we've sent a confirmation email.", 'old confirmation copy is replaced' );
+
+// List mode names the list and states blacklist behaviour.
+require_once MB4WP_PLUGIN_DIR . 'includes/mailblaze/class-merge-field.php';
+require_once MB4WP_PLUGIN_DIR . 'includes/mailblaze/class-list.php';
+mb4wp_unsub_reset();
+$blacklist_list = new MB4WP_MailBlaze_List( 'listaaa', 'Newsletter' );
+$blacklist_list->subscriber_unsubscribe_blacklist = 'yes';
+update_option( 'mb4wp_mailblaze_list_ids', array( 'listaaa' ) );
+update_option( 'mb4wp_mailblaze_list_listaaa', $blacklist_list );
+update_option( 'mb4wp_unsubscribe', array(
+	'mode' => 'list',
+	'lists' => array( 'listaaa' ),
+) );
+$list_note = $handler->render_context_note( $handler->resolve_config( array() ) );
+mb4wp_unsub_assert( strpos( $list_note, 'Newsletter' ) !== false, 'list mode shows the target list name' );
+mb4wp_unsub_assert( strpos( $list_note, 'adds unsubscribers to the blacklist' ) !== false, 'list mode notes when the list blacklists unsubscribers' );
+mb4wp_unsub_assert( strpos( $list_note, 'every list in the account' ) === false, 'list mode is distinct from account-wide mode' );
+$account_note = $handler->render_context_note( array( 'mode' => 'account', 'lists' => array() ) );
+mb4wp_unsub_assert( strpos( $account_note, 'every list in the account' ) !== false, 'account mode says it covers every list' );
+
+$plain_list = new MB4WP_MailBlaze_List( 'listbbb', 'Updates' );
+$plain_list->subscriber_unsubscribe_blacklist = 'no';
+update_option( 'mb4wp_mailblaze_list_ids', array( 'listbbb' ) );
+update_option( 'mb4wp_mailblaze_list_listbbb', $plain_list );
+$plain_note = $handler->render_context_note( array( 'mode' => 'list', 'lists' => array( 'listbbb' ) ) );
+mb4wp_unsub_assert( strpos( $plain_note, 'Updates' ) !== false, 'list mode names a list that does not blacklist' );
+mb4wp_unsub_assert( strpos( $plain_note, 'blacklist' ) === false, 'a list that does not blacklist omits the blacklist note' );
+
+$form_html = $handler->render_shortcode();
+mb4wp_unsub_assert( strpos( $form_html, 'mb4wp-unsubscribe-submit' ) !== false, 'unsubscribe submit button has a tap-target class' );
+mb4wp_unsub_assert( strpos( $form_html, 'min-height:44px' ) !== false, 'unsubscribe submit button sets a 44px minimum height' );
+$unsubscribe_css = file_get_contents( MB4WP_PLUGIN_DIR . 'assets/css/unsubscribe.css' );
+mb4wp_unsub_assert( strpos( $unsubscribe_css, 'min-height: 44px' ) !== false, 'unsubscribe stylesheet keeps a 44px minimum height' );
+
+mb4wp_unsub_reset();
+mb4wp_unsub_queue_account_ok();
+$_POST = mb4wp_unsub_request( 'person@example.com' );
+$handler->maybe_handle_request();
+$after = $handler->render_shortcode();
+mb4wp_unsub_assert( strpos( $after, 'If that email address is subscribed, it has been unsubscribed.' ) !== false, 'rendered success uses enumeration-safe copy' );
+mb4wp_unsub_assert( strpos( $after, 'name="EMAIL"' ) !== false, 'the form stays on the page after a successful unsubscribe' );
+$_POST = array();
+
+// Renew lists from the Unsubscribe tab when the cache is empty and an API key is saved.
+mb4wp_unsub_reset();
+update_option( 'mb4wp', array( 'api_key' => 'test-api-key-do-not-log' ) );
+mb4wp_test_queue_json( 200, array(
+	'status' => 'success',
+	'data' => array(
+		'records' => array(
+			array( 'general' => array( 'list_uid' => 'listaaa', 'name' => 'Newsletter' ) ),
+		),
+	),
+) );
+mb4wp_test_queue_json( 200, array(
+	'status' => 'success',
+	'data' => array(
+		'record' => array(
+			'general' => array(
+				'list_uid' => 'listaaa',
+				'name' => 'Newsletter',
+				'subscriber_count' => 3,
+				'subscriber_unsubscribe_blacklist' => 'yes',
+			),
+		),
+	),
+) );
+mb4wp_test_queue_json( 200, array(
+	'status' => 'success',
+	'data' => array( 'records' => array() ),
+) );
+mb4wp_unsub_assert( $handler->ensure_lists_loaded() === true, 'empty list cache loads when an API key is saved' );
+$loaded = get_option( 'mb4wp_mailblaze_list_listaaa' );
+mb4wp_unsub_assert( is_object( $loaded ) && $loaded->name === 'Newsletter', 'renewed list cache keeps the list name' );
+mb4wp_unsub_assert( $loaded->subscriber_unsubscribe_blacklist === 'yes', 'renewed list cache keeps the blacklist setting' );
+$settings_view = file_get_contents( MB4WP_PLUGIN_DIR . 'includes/views/unsubscribe-settings.php' );
+mb4wp_unsub_assert( strpos( $settings_view, 'mb4wp-list-fetcher' ) !== false && strpos( $settings_view, 'Renew Mail Blaze lists' ) !== false, 'Unsubscribe settings include an inline renew button' );
 
 echo "\n{$passes} passed, {$failures} failed\n";
 exit( $failures > 0 ? 1 : 0 );

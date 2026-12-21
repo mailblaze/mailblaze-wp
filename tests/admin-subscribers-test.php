@@ -525,5 +525,229 @@ $screen = mb4wp_admin_make_screen();
 mb4wp_admin_assert( $screen->field_type( (object) array( 'type' => (object) array( 'identifier' => 'multiselect' ) ) ) === 'multiselect', 'multiselect field type is recognised' );
 mb4wp_admin_assert( $screen->field_type( (object) array( 'type' => (object) array( 'identifier' => 'textarea' ) ) ) === 'textarea', 'textarea field type is recognised' );
 
+mb4wp_admin_assert( $screen->status_label( 'unconfirmed' ) === 'Waiting for confirmation', 'unconfirmed status uses a plain label' );
+mb4wp_admin_assert( $screen->status_label( 'confirmed' ) === 'Subscribed', 'confirmed status uses a plain label' );
+mb4wp_admin_assert( $screen->status_label( 'unsubscribed' ) === 'Unsubscribed', 'unsubscribed status uses a plain label' );
+
+// Edit details happy path: changed field, required fields kept, success notice, refreshed value.
+mb4wp_admin_reset();
+mb4wp_queue_details( 'sub123', 'person@example.com', array(
+	'FNAME' => 'Ux',
+	'LNAME' => 'Lee',
+	'PHONE' => '555',
+) );
+mb4wp_queue_fields( array(
+	array( 'tag' => 'FNAME', 'label' => 'First name', 'required' => 'yes', 'type' => array( 'identifier' => 'text' ) ),
+	array( 'tag' => 'LNAME', 'label' => 'Last name', 'required' => 'no', 'type' => array( 'identifier' => 'text' ) ),
+	array( 'tag' => 'PHONE', 'label' => 'Phone', 'required' => 'yes', 'type' => array( 'identifier' => 'text' ) ),
+) );
+mb4wp_test_queue_json( 200, array( 'status' => 'success' ), function( $url, $args ) {
+	mb4wp_admin_assert( $args['method'] === 'PUT', 'edit details happy path uses PUT' );
+	mb4wp_admin_assert( isset( $args['body']['EMAIL'] ) && $args['body']['EMAIL'] === 'person@example.com', 'edit details happy path sends EMAIL' );
+	mb4wp_admin_assert( isset( $args['body']['FNAME'] ) && $args['body']['FNAME'] === 'Ux Edited', 'edit details happy path sends the edited first name' );
+	mb4wp_admin_assert( isset( $args['body']['PHONE'] ) && $args['body']['PHONE'] === '555', 'edit details happy path keeps an unchanged required field' );
+	mb4wp_admin_assert( ! isset( $args['body']['LNAME'] ), 'edit details happy path omits an unchanged optional field' );
+} );
+$_GET = array(
+	'page' => 'mailblaze-for-wp-subscribers',
+);
+$_POST = array(
+	'mb4wp_subscriber_action' => 'edit_details',
+	'_mb4wp_nonce' => 'valid-nonce',
+	'email' => 'person@example.com',
+	'list_uid' => 'listaaa',
+	'subscriber_uid' => 'sub123',
+	'fields' => array(
+		'FNAME' => 'Ux Edited',
+		'LNAME' => 'Lee',
+		'PHONE' => '555',
+	),
+);
+$screen = mb4wp_admin_make_screen();
+$screen->handle_request();
+mb4wp_admin_assert( strpos( $screen->last_redirect_url, 'edit_list=listaaa' ) !== false, 'edit details redirect reopens the edited list' );
+mb4wp_admin_assert( strpos( $screen->last_redirect_url, 'email=person%40example.com' ) !== false || strpos( $screen->last_redirect_url, 'email=person@example.com' ) !== false, 'edit details redirect keeps the email' );
+
+if( ! function_exists( '_e' ) ) {
+	function _e( $text, $domain = null ) {
+		echo $text;
+	}
+}
+if( ! function_exists( 'esc_url' ) ) {
+	function esc_url( $url ) {
+		return (string) $url;
+	}
+}
+if( ! function_exists( 'esc_textarea' ) ) {
+	function esc_textarea( $text ) {
+		return htmlspecialchars( (string) $text, ENT_QUOTES, 'UTF-8' );
+	}
+}
+if( ! function_exists( 'submit_button' ) ) {
+	function submit_button( $text = '', $type = 'primary', $name = 'submit', $wrap = true, $other_attributes = null ) {
+		echo '<button type="submit">' . $text . '</button>';
+	}
+}
+if( ! function_exists( 'wp_nonce_field' ) ) {
+	function wp_nonce_field( $action = -1, $name = '_wpnonce' ) {
+		echo '<input type="hidden" name="' . $name . '" value="nonce" />';
+	}
+}
+if( ! function_exists( 'selected' ) ) {
+	function selected( $selected, $current = true, $echo = true ) {
+		$result = ( (string) $selected === (string) $current ) ? ' selected="selected"' : '';
+		if( $echo ) {
+			echo $result;
+		}
+		return $result;
+	}
+}
+if( ! function_exists( 'get_locale' ) ) {
+	function get_locale() {
+		return 'en_US';
+	}
+}
+if( ! function_exists( 'add_action' ) ) {
+	function add_action() {
+	}
+}
+if( ! function_exists( 'do_action' ) ) {
+	function do_action() {
+	}
+}
+if( ! defined( 'WP_DEBUG' ) ) {
+	define( 'WP_DEBUG', true );
+}
+$_SERVER['HTTP_HOST'] = 'example.test';
+
+mb4wp_queue_lists_page( array(
+	array( 'general' => array( 'list_uid' => 'listaaa', 'name' => 'Alpha' ) ),
+) );
+mb4wp_queue_search_hit( 'sub123', 'confirmed' );
+mb4wp_queue_details( 'sub123', 'person@example.com', array(
+	'FNAME' => 'Ux Edited',
+	'LNAME' => 'Lee',
+	'PHONE' => '555',
+) );
+mb4wp_queue_fields( array(
+	array( 'tag' => 'FNAME', 'label' => 'First name', 'required' => 'yes', 'type' => array( 'identifier' => 'text' ) ),
+	array( 'tag' => 'LNAME', 'label' => 'Last name', 'required' => 'no', 'type' => array( 'identifier' => 'text' ) ),
+	array( 'tag' => 'PHONE', 'label' => 'Phone', 'required' => 'yes', 'type' => array( 'identifier' => 'text' ) ),
+) );
+mb4wp_queue_lists_page( array(
+	array( 'general' => array( 'list_uid' => 'listaaa', 'name' => 'Alpha' ) ),
+) );
+$_GET = array(
+	'page' => 'mailblaze-for-wp-subscribers',
+	'email' => 'person@example.com',
+	'edit_list' => 'listaaa',
+);
+$_POST = array();
+ob_start();
+$screen->show_page();
+$edit_html = ob_get_clean();
+mb4wp_admin_assert( strpos( $edit_html, 'Subscriber details were updated' ) !== false, 'edit details renders a success notice' );
+mb4wp_admin_assert( strpos( $edit_html, 'value="Ux Edited"' ) !== false, 'edit details shows the updated first name' );
+mb4wp_admin_assert( strpos( $edit_html, 'Subscribed' ) !== false, 'edit details page shows the plain status label' );
+mb4wp_admin_assert( preg_match( '/<a class="button" href="([^"]+)">Cancel<\/a>/', $edit_html, $cancel_match ) === 1, 'edit details includes a Cancel button' );
+mb4wp_admin_assert( strpos( $cancel_match[1], 'edit_list' ) === false, 'Cancel leaves edit mode without saving' );
+
+// Edit details error path surfaces the API error, not the HTTP reason phrase.
+mb4wp_admin_reset();
+mb4wp_queue_details( 'sub123', 'person@example.com', array( 'FNAME' => 'Ux' ) );
+mb4wp_queue_fields( array(
+	array( 'tag' => 'FNAME', 'label' => 'First name', 'required' => 'no', 'type' => array( 'identifier' => 'text' ) ),
+) );
+$GLOBALS['mb4wp_test_http_queue'][] = array(
+	'status' => 422,
+	'message' => 'Unprocessable Entity',
+	'body' => json_encode( array(
+		'status' => 'error',
+		'code' => '140.010',
+		'error' => 'The field PHONE is required by the list but it has not been provided!',
+	) ),
+);
+$screen = mb4wp_admin_make_screen();
+$result = $screen->dispatch_action( 'edit_details', array(
+	'email' => 'person@example.com',
+	'list_uid' => 'listaaa',
+	'subscriber_uid' => 'sub123',
+	'fields' => array(
+		'FNAME' => 'Ux Edited',
+		'LNAME' => '',
+	),
+) );
+mb4wp_admin_assert( empty( $result['ok'] ), 'edit details reports an API rejection' );
+mb4wp_admin_assert( strpos( $result['message'], 'The field PHONE is required by the list but it has not been provided!' ) !== false, 'edit details shows the Mail Blaze error' );
+mb4wp_admin_assert( strpos( $result['message'], 'Unprocessable Entity' ) === false, 'edit details does not show only the HTTP reason' );
+mb4wp_admin_assert( strpos( $result['message'], 'Error: OK' ) === false, 'edit details does not show Error: OK' );
+
+// Add to list: non-JSON HTTP 200
+mb4wp_admin_reset();
+mb4wp_queue_search_miss();
+$GLOBALS['mb4wp_test_http_queue'][] = array(
+	'status' => 200,
+	'message' => 'OK',
+	'body' => '<html><title>Login</title>Not JSON</html>',
+);
+$screen = mb4wp_admin_make_screen();
+$result = $screen->dispatch_action( 'add_to_list', array(
+	'email' => 'new@example.com',
+	'list_uid' => 'listaaa',
+	'FNAME' => 'Pat',
+	'LNAME' => '',
+) );
+mb4wp_admin_assert( empty( $result['ok'] ), 'non-JSON HTTP 200 is an error' );
+mb4wp_admin_assert( strpos( $result['message'], 'unreadable response' ) !== false, 'non-JSON HTTP 200 explains that the response was unreadable' );
+mb4wp_admin_assert( strpos( $result['message'], 'Error: OK' ) === false, 'non-JSON HTTP 200 does not display Error: OK' );
+
+// Blank subscriber search
+mb4wp_admin_reset();
+mb4wp_queue_lists_page( array() );
+$_GET = array(
+	'page' => 'mailblaze-for-wp-subscribers',
+	'email' => '   ',
+);
+$_POST = array();
+$screen = mb4wp_admin_make_screen();
+ob_start();
+$screen->show_page();
+$blank_html = ob_get_clean();
+$searched_subscribers = false;
+foreach( $GLOBALS['mb4wp_test_http_calls'] as $call ) {
+	if( strpos( $call['url'], 'search-by-email' ) !== false || strpos( $call['url'], '/subscribers/' ) !== false ) {
+		$searched_subscribers = true;
+	}
+}
+mb4wp_admin_assert( strpos( $blank_html, 'Please enter an email address.' ) !== false, 'blank subscriber search shows an inline error' );
+mb4wp_admin_assert( strpos( $blank_html, 'required="required"' ) !== false, 'subscriber search email is required' );
+mb4wp_admin_assert( $searched_subscribers === false, 'blank subscriber search does not look up a subscriber' );
+
+// Plugins row does not keep an empty separator after Check for updates.
+require_once MB4WP_PLUGIN_DIR . 'includes/admin/class-admin-texts.php';
+$plugin_texts = new MB4WP_Admin_Texts( 'mailblaze-wp/mailblaze-wp.php' );
+$meta_links = $plugin_texts->add_plugin_meta_links(
+	array( '<a href="#check">Check for updates</a>', '' ),
+	'mailblaze-wp/mailblaze-wp.php'
+);
+$meta_joined = implode( ' | ', $meta_links );
+mb4wp_admin_assert( strpos( $meta_joined, 'Check for updates' ) !== false, 'Check for updates link is kept' );
+mb4wp_admin_assert( strpos( $meta_joined, '||' ) === false && substr( rtrim( $meta_joined ), -1 ) !== '|', 'plugins row does not end with a separator' );
+
+// Checkbox merge fields declare acceptsMultipleValues instead of creating a dynamic property.
+require_once MB4WP_PLUGIN_DIR . 'includes/mailblaze/class-merge-field.php';
+$deprecations = array();
+set_error_handler( function( $errno, $errstr ) use ( &$deprecations ) {
+	if( stripos( $errstr, 'deprecated' ) !== false || stripos( $errstr, 'dynamic property' ) !== false ) {
+		$deprecations[] = $errstr;
+	}
+	return true;
+} );
+$checkbox_field = new MB4WP_MailBlaze_Merge_Field( 'Interests', 'checkbox', 'INTERESTS' );
+$checkbox_field->acceptsMultipleValues = true;
+restore_error_handler();
+mb4wp_admin_assert( $checkbox_field->acceptsMultipleValues === true, 'checkbox fields can record multiple values' );
+mb4wp_admin_assert( $deprecations === array(), 'setting acceptsMultipleValues does not emit a dynamic property deprecation' );
+
 echo "\n{$passes} passed, {$failures} failed\n";
 exit( $failures > 0 ? 1 : 0 );

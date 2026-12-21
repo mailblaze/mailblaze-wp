@@ -207,6 +207,11 @@ class MB4WP_API_Client {
       return $data;
     }
 
+    // A non-JSON 2xx body has an HTTP reason such as "OK". That is not an API error.
+    if( $code < 400 ) {
+      $message = 'Mail Blaze returned an unreadable response.';
+    }
+
     // unable to decode response
     throw new MB4WP_API_Exception( $message, $code, $this->last_request, $this->last_response );
   }

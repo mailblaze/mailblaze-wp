@@ -48,8 +48,16 @@ defined( 'ABSPATH' ) or exit;
 					<tr valign="top">
 						<th scope="row"><?php _e( 'Lists for list mode', 'mailblaze-for-wp' ); ?></th>
 						<td>
+							<div id="mb4wp-list-fetcher">
+								<form method="post" action="">
+									<input type="hidden" name="_mb4wp_action" value="empty_lists_cache" />
+									<p>
+										<input type="submit" value="<?php echo esc_attr( __( 'Renew Mail Blaze lists', 'mailblaze-for-wp' ) ); ?>" class="button" />
+									</p>
+								</form>
+							</div>
 							<?php if( empty( $lists ) ) { ?>
-								<p><?php _e( 'No cached lists are available yet. Save your API key and renew lists from the Settings page.', 'mailblaze-for-wp' ); ?></p>
+								<p><?php _e( 'No cached lists are available yet. Use Renew Mail Blaze lists above. Lists also load automatically when an API key is saved.', 'mailblaze-for-wp' ); ?></p>
 							<?php } else { ?>
 								<?php foreach( $lists as $list_id => $list ) { ?>
 									<?php

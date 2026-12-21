@@ -43,6 +43,13 @@ class MB4WP_Admin_Subscribers {
 	public $last_search = array();
 
 	/**
+	 * Last admin redirect, including during tests where the redirect does not exit.
+	 *
+	 * @var string
+	 */
+	public $last_redirect_url = '';
+
+	/**
 	 * @param MB4WP_Admin_Messages $messages
 	 * @param MB4WP_MailBlaze      $mailblaze
 	 * @param MB4WP_Admin_Tools    $tools
@@ -137,7 +144,12 @@ class MB4WP_Admin_Subscribers {
 			$this->messages->flash( $result['message'], 'error' );
 		}
 
-		$this->redirect_to_search( $email );
+		$extra = array();
+		if( $action === 'edit_details' && ! empty( $_POST['list_uid'] ) ) {
+			$extra['edit_list'] = sanitize_text_field( (string) $_POST['list_uid'] );
+		}
+
+		$this->redirect_to_search( $email, $extra );
 	}
 
 	/**
@@ -303,7 +315,11 @@ class MB4WP_Admin_Subscribers {
 			'not_found_message' => '',
 		);
 
-		if( $email !== '' ) {
+		$email_submitted = array_key_exists( 'email', $_GET );
+		if( $email_submitted && $email === '' ) {
+			$search['error'] = __( 'Please enter an email address.', 'mailblaze-for-wp' );
+			$this->messages->flash( $this->api_error_notice( $search['error'] ), 'error' );
+		} elseif( $email !== '' ) {
 			$search = $this->search( $email );
 			if( ! empty( $search['error'] ) ) {
 				$this->messages->flash( $search['error'], 'error' );
@@ -459,6 +475,7 @@ class MB4WP_Admin_Subscribers {
 	 */
 	public function prepare_changed_fields( $details, array $list_fields, array $posted_fields ) {
 		$changed = array();
+		$required_values = array();
 		$field_map = $this->index_list_fields( $list_fields );
 
 		$editable_tags = array( 'FNAME', 'LNAME' );
@@ -502,13 +519,26 @@ class MB4WP_Admin_Subscribers {
 				);
 			}
 
+			$serialized = $this->serialize_field_value( $normalized_posted, $type );
+			if( $required && ! $this->is_empty_field_value( $normalized_posted ) ) {
+				$required_values[ $tag ] = $serialized;
+			}
+
 			if( $this->field_values_differ( $normalized_posted, $normalized_current, $type ) ) {
-				$changed[ $tag ] = $this->serialize_field_value( $normalized_posted, $type );
+				$changed[ $tag ] = $serialized;
 			}
 		}
 
+		if( empty( $changed ) ) {
+			return array(
+				'changed' => array(),
+				'error' => '',
+			);
+		}
+
+		// Mail Blaze rejects the whole update when a required tag is omitted.
 		return array(
-			'changed' => $changed,
+			'changed' => array_merge( $required_values, $changed ),
 			'error' => '',
 		);
 	}
@@ -619,6 +649,34 @@ class MB4WP_Admin_Subscribers {
 		}
 
 		return $type !== '' ? $type : 'text';
+	}
+
+	/**
+	 * Plain label for a Mail Blaze subscriber status.
+	 *
+	 * @param string $status
+	 *
+	 * @return string
+	 */
+	public function status_label( $status ) {
+		$status = strtolower( trim( (string) $status ) );
+		$labels = array(
+			'confirmed' => __( 'Subscribed', 'mailblaze-for-wp' ),
+			'subscribed' => __( 'Subscribed', 'mailblaze-for-wp' ),
+			'unconfirmed' => __( 'Waiting for confirmation', 'mailblaze-for-wp' ),
+			'unsubscribed' => __( 'Unsubscribed', 'mailblaze-for-wp' ),
+			'blacklisted' => __( 'Blacklisted', 'mailblaze-for-wp' ),
+		);
+
+		if( isset( $labels[ $status ] ) ) {
+			return $labels[ $status ];
+		}
+
+		if( $status === '' ) {
+			return __( 'Unknown', 'mailblaze-for-wp' );
+		}
+
+		return ucwords( str_replace( array( '_', '-' ), ' ', $status ) );
 	}
 
 	/**
@@ -862,7 +920,9 @@ class MB4WP_Admin_Subscribers {
 	 */
 	protected function is_duplicate_submit( $action, $email, array $request ) {
 		$list_uid = isset( $request['list_uid'] ) ? (string) $request['list_uid'] : '';
-		$key = md5( $action . '|' . $email . '|' . $list_uid );
+		$fields = isset( $request['fields'] ) && is_array( $request['fields'] ) ? $request['fields'] : array();
+		ksort( $fields );
+		$key = md5( $action . '|' . $email . '|' . $list_uid . '|' . json_encode( $fields ) );
 
 		if( isset( $this->action_locks[ $key ] ) ) {
 			return true;
@@ -900,12 +960,24 @@ class MB4WP_Admin_Subscribers {
 
 	/**
 	 * @param string $email
+	 * @param array  $extra
 	 */
-	protected function redirect_to_search( $email ) {
+	protected function redirect_to_search( $email, array $extra = array() ) {
 		$url = admin_url( 'admin.php?page=mailblaze-for-wp-' . self::PAGE_SLUG );
+		$args = array();
 		if( $email !== '' ) {
-			$url = add_query_arg( array( 'email' => $email ), $url );
+			$args['email'] = $email;
 		}
+		foreach( $extra as $key => $value ) {
+			if( $value === '' || $value === null ) {
+				continue;
+			}
+			$args[ $key ] = $value;
+		}
+		if( ! empty( $args ) ) {
+			$url = add_query_arg( $args, $url );
+		}
+		$this->last_redirect_url = $url;
 
 		if( defined( 'MB4WP_TESTING' ) && MB4WP_TESTING ) {
 			return;

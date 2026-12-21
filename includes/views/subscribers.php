@@ -38,7 +38,10 @@ $email = isset( $search['email'] ) ? $search['email'] : '';
 							<label for="mb4wp-subscriber-email"><?php _e( 'Email address', 'mailblaze-for-wp' ); ?></label>
 						</th>
 						<td>
-							<input type="email" class="widefat" id="mb4wp-subscriber-email" name="email" value="<?php echo esc_attr( $email ); ?>" placeholder="name@example.com" />
+							<input type="email" class="widefat" id="mb4wp-subscriber-email" name="email" value="<?php echo esc_attr( $email ); ?>" placeholder="name@example.com" required="required" aria-required="true" />
+							<?php if( $email === '' && ! empty( $search['error'] ) ) { ?>
+								<p class="mb4wp-field-error" role="alert"><?php echo esc_html( $search['error'] ); ?></p>
+							<?php } ?>
 						</td>
 					</tr>
 				</table>
@@ -70,7 +73,7 @@ $email = isset( $search['email'] ) ? $search['email'] : '';
 						<?php foreach( $search['rows'] as $row ) { ?>
 							<tr>
 								<td><?php echo esc_html( $row['list_name'] !== '' ? $row['list_name'] : $row['list_uid'] ); ?></td>
-								<td><?php echo esc_html( $row['status'] ); ?></td>
+								<td><?php echo esc_html( $admin->status_label( $row['status'] ) ); ?></td>
 								<td>
 									<?php if( ! in_array( $row['status'], array( 'unsubscribed', 'blacklisted' ), true ) ) { ?>
 										<form method="post" action="<?php echo esc_url( admin_url( 'admin.php?page=mailblaze-for-wp-subscribers&email=' . rawurlencode( $email ) ) ); ?>" class="mb4wp-subscribers-action" data-confirm="list" style="display:inline-block;margin-right:8px;">
@@ -144,6 +147,7 @@ $email = isset( $search['email'] ) ? $search['email'] : '';
 												?>
 											</table>
 											<?php submit_button( __( 'Save details', 'mailblaze-for-wp' ), 'primary', 'submit', false ); ?>
+											<a class="button" href="<?php echo esc_url( admin_url( 'admin.php?page=mailblaze-for-wp-subscribers&email=' . rawurlencode( $email ) ) ); ?>"><?php _e( 'Cancel', 'mailblaze-for-wp' ); ?></a>
 										</form>
 									</td>
 								</tr>

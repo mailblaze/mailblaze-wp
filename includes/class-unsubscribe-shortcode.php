@@ -57,8 +57,8 @@ class MB4WP_Unsubscribe_Shortcode {
 			'mode' => 'account',
 			'lists' => array(),
 			'confirm' => 0,
-			'success_message' => 'You have been unsubscribed.',
-			'confirmation_message' => "If this address is subscribed, we've sent a confirmation email.",
+			'success_message' => 'If that email address is subscribed, it has been unsubscribed.',
+			'confirmation_message' => "If that email address is subscribed, we've sent a confirmation email.",
 			'redirect_url' => '',
 		);
 	}
@@ -78,6 +78,12 @@ class MB4WP_Unsubscribe_Shortcode {
 		$settings['confirm'] = empty( $settings['confirm'] ) ? 0 : 1;
 		$settings['success_message'] = (string) $settings['success_message'];
 		$settings['confirmation_message'] = (string) $settings['confirmation_message'];
+		if( $settings['success_message'] === 'You have been unsubscribed.' ) {
+			$settings['success_message'] = $this->get_default_settings()['success_message'];
+		}
+		if( $settings['confirmation_message'] === "If this address is subscribed, we've sent a confirmation email." ) {
+			$settings['confirmation_message'] = $this->get_default_settings()['confirmation_message'];
+		}
 		$settings['redirect_url'] = (string) $settings['redirect_url'];
 
 		return $settings;
@@ -120,6 +126,8 @@ class MB4WP_Unsubscribe_Shortcode {
 	 * Save settings when the Unsubscribe form is posted.
 	 */
 	public function maybe_save_settings() {
+		$this->maybe_prime_list_cache();
+
 		if( empty( $_POST['mb4wp_unsubscribe_settings_submit'] ) ) {
 			return;
 		}
@@ -189,6 +197,8 @@ class MB4WP_Unsubscribe_Shortcode {
 			return;
 		}
 
+		$this->register_unsubscribe_style();
+
 		wp_register_script(
 			'mb4wp-unsubscribe',
 			MB4WP_PLUGIN_URL . 'assets/js/unsubscribe.js',
@@ -233,7 +243,7 @@ class MB4WP_Unsubscribe_Shortcode {
 		$request = wp_unslash( $_POST );
 		$this->last_result = $this->process_submission( $request );
 
-		if( ! empty( $this->last_result['redirect'] ) && empty( $this->last_result['show_form'] ) ) {
+		if( ! empty( $this->last_result['redirect'] ) && isset( $this->last_result['type'] ) && $this->last_result['type'] === 'success' ) {
 			wp_safe_redirect( $this->last_result['redirect'] );
 			exit;
 		}
@@ -254,6 +264,7 @@ class MB4WP_Unsubscribe_Shortcode {
 		if( function_exists( 'wp_enqueue_script' ) ) {
 			wp_enqueue_script( 'mb4wp-unsubscribe' );
 		}
+		$this->register_unsubscribe_style();
 
 		$recaptcha = $this->get_recaptcha_keys();
 		if( ! empty( $recaptcha['site_key'] ) && function_exists( 'wp_enqueue_script' ) ) {
@@ -263,6 +274,7 @@ class MB4WP_Unsubscribe_Shortcode {
 
 		ob_start();
 		echo '<div class="mb4wp-unsubscribe">';
+		echo $this->render_context_note( $config );
 
 		if( is_array( $result ) && ! empty( $result['message'] ) ) {
 			$class = ( ! empty( $result['type'] ) && $result['type'] === 'error' ) ? 'mb4wp-unsubscribe-error' : 'mb4wp-unsubscribe-success';
@@ -289,7 +301,8 @@ class MB4WP_Unsubscribe_Shortcode {
 		$nonce = wp_create_nonce( self::NONCE_ACTION );
 		$signature = $this->sign_config( $config );
 		$email_value = '';
-		if( is_user_logged_in() ) {
+		$clear_email = is_array( $this->last_result ) && ! empty( $this->last_result['clear_email'] );
+		if( ! $clear_email && is_user_logged_in() ) {
 			$user = wp_get_current_user();
 			if( $user && ! empty( $user->user_email ) ) {
 				$email_value = $user->user_email;
@@ -313,7 +326,7 @@ class MB4WP_Unsubscribe_Shortcode {
 			$html .= '<input type="hidden" name="mb4wp_unsub_recaptcha" class="mb4wp-unsubscribe-recaptcha" value="" />';
 			$html .= '<input type="hidden" class="mb4wp-unsubscribe-site-key" value="' . esc_attr( $recaptcha['site_key'] ) . '" />';
 		}
-		$html .= '<p><button type="submit">' . esc_html__( 'Unsubscribe', 'mailblaze-for-wp' ) . '</button></p>';
+		$html .= '<p><button type="submit" class="mb4wp-unsubscribe-submit" style="min-height:44px;">' . esc_html__( 'Unsubscribe', 'mailblaze-for-wp' ) . '</button></p>';
 		$html .= '</form>';
 
 		return $html;
@@ -573,8 +586,9 @@ class MB4WP_Unsubscribe_Shortcode {
 		$result = array(
 			'type' => 'success',
 			'message' => $settings['success_message'],
-			'show_form' => false,
-			'hide_form' => true,
+			'show_form' => true,
+			'hide_form' => false,
+			'clear_email' => true,
 		);
 
 		if( $allow_redirect && $settings['redirect_url'] !== '' ) {
@@ -593,8 +607,9 @@ class MB4WP_Unsubscribe_Shortcode {
 		return array(
 			'type' => 'success',
 			'message' => $settings['confirmation_message'],
-			'show_form' => false,
-			'hide_form' => true,
+			'show_form' => true,
+			'hide_form' => false,
+			'clear_email' => true,
 		);
 	}
 
@@ -789,6 +804,167 @@ class MB4WP_Unsubscribe_Shortcode {
 	 */
 	protected function normalize_email( $email ) {
 		return strtolower( trim( (string) $email ) );
+	}
+
+	/**
+	 * Load lists on the Unsubscribe tab before the settings script reads the cache.
+	 */
+	public function maybe_prime_list_cache() {
+		if( function_exists( 'is_admin' ) && ! is_admin() ) {
+			return;
+		}
+
+		$page = isset( $_GET['page'] ) ? (string) $_GET['page'] : '';
+		if( $page !== 'mailblaze-for-wp-unsubscribe' ) {
+			return;
+		}
+
+		if( function_exists( 'current_user_can' ) && ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+
+		$this->ensure_lists_loaded();
+	}
+
+	/**
+	 * Fetch lists when a saved API key has no cached lists yet.
+	 *
+	 * @return bool
+	 */
+	public function ensure_lists_loaded() {
+		if( ! $this->api_key_is_saved() ) {
+			return false;
+		}
+
+		if( ! empty( $this->get_available_lists() ) ) {
+			return true;
+		}
+
+		try {
+			$mailblaze = new MB4WP_MailBlaze();
+			return (bool) $mailblaze->fetch_lists();
+		} catch( Throwable $e ) {
+			return false;
+		}
+	}
+
+	/**
+	 * @return bool
+	 */
+	protected function api_key_is_saved() {
+		$options = array();
+		if( function_exists( 'mb4wp_get_options' ) ) {
+			$options = mb4wp_get_options();
+		} else {
+			$stored = get_option( 'mb4wp', array() );
+			$options = is_array( $stored ) ? $stored : array();
+		}
+
+		return ! empty( $options['api_key'] );
+	}
+
+	/**
+	 * Register the front-end stylesheet. Safe to call more than once.
+	 */
+	protected function register_unsubscribe_style() {
+		if( ! function_exists( 'wp_enqueue_style' ) || ! defined( 'MB4WP_PLUGIN_URL' ) ) {
+			return;
+		}
+
+		wp_enqueue_style(
+			'mb4wp-unsubscribe',
+			MB4WP_PLUGIN_URL . 'assets/css/unsubscribe.css',
+			array(),
+			defined( 'MB4WP_VERSION' ) ? MB4WP_VERSION : false
+		);
+	}
+
+	/**
+	 * Explain account-wide mode, or name the list and its blacklist behaviour.
+	 *
+	 * @param array $config
+	 *
+	 * @return string
+	 */
+	public function render_context_note( array $config ) {
+		if( ! isset( $config['mode'] ) || $config['mode'] !== 'list' ) {
+			return '<p class="mb4wp-unsubscribe-context">' . esc_html__( 'This unsubscribes the email address from every list in the account.', 'mailblaze-for-wp' ) . '</p>';
+		}
+
+		$labels = $this->list_labels( isset( $config['lists'] ) ? $config['lists'] : array() );
+		$names = array();
+		$blacklist_names = array();
+		$unknown_names = array();
+		foreach( $labels as $label ) {
+			$names[] = $label['name'];
+			if( $label['blacklist'] === 'yes' ) {
+				$blacklist_names[] = $label['name'];
+			} elseif( $label['blacklist'] !== 'no' ) {
+				$unknown_names[] = $label['name'];
+			}
+		}
+
+		if( empty( $names ) ) {
+			$names[] = __( 'the selected list', 'mailblaze-for-wp' );
+		}
+
+		$name_list = implode( ', ', $names );
+		$html = '<p class="mb4wp-unsubscribe-context mb4wp-unsubscribe-list-mode">' . esc_html( sprintf(
+			/* translators: %s: list name or names */
+			__( 'This unsubscribes the email address from %s.', 'mailblaze-for-wp' ),
+			$name_list
+		) ) . '</p>';
+
+		if( ! empty( $blacklist_names ) ) {
+			$html .= '<p class="mb4wp-unsubscribe-blacklist">' . esc_html( sprintf(
+				/* translators: %s: list name or names */
+				__( '%s adds unsubscribers to the blacklist, so the address is also blocked for the whole account.', 'mailblaze-for-wp' ),
+				implode( ', ', $blacklist_names )
+			) ) . '</p>';
+		} elseif( ! empty( $unknown_names ) ) {
+			$html .= '<p class="mb4wp-unsubscribe-blacklist">' . esc_html( sprintf(
+				/* translators: %s: list name or names */
+				__( 'If %s is set to add unsubscribers to the blacklist, the address is also blocked for the whole account.', 'mailblaze-for-wp' ),
+				implode( ', ', $unknown_names )
+			) ) . '</p>';
+		}
+
+		return $html;
+	}
+
+	/**
+	 * @param array $list_ids
+	 *
+	 * @return array[]
+	 */
+	protected function list_labels( array $list_ids ) {
+		$cached = array();
+		foreach( $this->get_available_lists() as $list_id => $list ) {
+			$uid = is_object( $list ) && ! empty( $list->id ) ? (string) $list->id : (string) $list_id;
+			$name = is_object( $list ) && ! empty( $list->name ) ? (string) $list->name : $uid;
+			$flag = '';
+			if( is_object( $list ) && isset( $list->subscriber_unsubscribe_blacklist ) ) {
+				$flag = strtolower( (string) $list->subscriber_unsubscribe_blacklist );
+			}
+			$cached[ $uid ] = array(
+				'name' => $name,
+				'blacklist' => $flag,
+			);
+		}
+
+		$labels = array();
+		foreach( $this->normalize_lists( $list_ids ) as $uid ) {
+			if( isset( $cached[ $uid ] ) ) {
+				$labels[] = $cached[ $uid ];
+				continue;
+			}
+			$labels[] = array(
+				'name' => $uid,
+				'blacklist' => '',
+			);
+		}
+
+		return $labels;
 	}
 
 	/**

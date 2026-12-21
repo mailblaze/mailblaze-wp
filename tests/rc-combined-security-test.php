@@ -427,7 +427,7 @@ $confirm = $handler->process_submission( array(
 	'mb4wp_unsub_sig' => '',
 	'mb4wp_unsub_website' => '',
 ) );
-mb4wp_rc_assert( $confirm['message'] === "If this address is subscribed, we've sent a confirmation email.", 'confirmation mode keeps the neutral message' );
+mb4wp_rc_assert( $confirm['message'] === "If that email address is subscribed, we've sent a confirmation email.", 'confirmation mode keeps the neutral message' );
 mb4wp_rc_assert( empty( $GLOBALS['mb4wp_test_http_calls'] ), 'confirmation mode does not unsubscribe a foreign email before the link is clicked' );
 
 $_POST = array(

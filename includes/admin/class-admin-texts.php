@@ -79,8 +79,6 @@ class MB4WP_Admin_Texts {
 			return $links;
 		}
 
-		$links[] = '';
-
 		/**
 		 * Filters meta links shown on the Plugins overview page
 		 *
@@ -92,6 +90,14 @@ class MB4WP_Admin_Texts {
 		 */
 		$links = (array) apply_filters( 'mb4wp_admin_plugin_meta_links', $links );
 
-		return $links;
+		$clean = array();
+		foreach( $links as $link ) {
+			if( trim( (string) $link ) === '' ) {
+				continue;
+			}
+			$clean[] = $link;
+		}
+
+		return $clean;
 	}
 }

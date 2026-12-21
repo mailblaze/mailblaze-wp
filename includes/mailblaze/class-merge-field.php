@@ -45,6 +45,14 @@ class MB4WP_MailBlaze_Merge_Field {
 	public $default_value = '';
 
 	/**
+	 * Checkbox and multi-select fields accept more than one value.
+	 * Declared so PHP 8.2+ does not create a dynamic property.
+	 *
+	 * @var bool
+	 */
+	public $acceptsMultipleValues = false;
+
+	/**
 	 * @param string $name
 	 * @param string $field_type
 	 * @param string $tag

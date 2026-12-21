@@ -332,7 +332,13 @@ class MB4WP_MailBlaze {
 		$fields['EMAIL'] = $this->normalize_email( $fields['EMAIL'] );
 
 		try {
-			$this->get_api()->update_list_member( $list_id, $subscriber_uid, $fields );
+			$data = $this->get_api()->update_list_member( $list_id, $subscriber_uid, $fields );
+			if( is_object( $data ) && isset( $data->status ) && $data->status === 'error' ) {
+				$this->error_code = isset( $data->code ) ? (string) $data->code : 'error';
+				$this->error_message = $this->readable_api_error( isset( $data->error ) ? $data->error : '' );
+				$this->log_error( sprintf( 'Subscriber details update failed on list %s: %s %s', $list_id, $this->error_code, $this->error_message ) );
+				return false;
+			}
 			$this->log_debug( sprintf( 'Subscriber details updated for %s on list %s', $fields['EMAIL'], $list_id ) );
 		} catch( MB4WP_API_Exception $e ) {
 			return $this->store_api_error( $e, sprintf( 'Subscriber details update failed on list %s', $list_id ) );
@@ -459,6 +465,9 @@ class MB4WP_MailBlaze {
 			// create local object
 			$list = new MB4WP_MailBlaze_List( $list_data->list_uid, $list_data->name );
 			$list->subscriber_count = $list_data->subscriber_count;
+			if( isset( $list_data->subscriber_unsubscribe_blacklist ) ) {
+				$list->subscriber_unsubscribe_blacklist = (string) $list_data->subscriber_unsubscribe_blacklist;
+			}
 			//$list->web_id = $list_data->web_id;
 			//$list->campaign_defaults = $list_data->campaign_defaults;
 
@@ -521,6 +530,8 @@ class MB4WP_MailBlaze {
 	* @return array
 	*/
 	public function fetch_list_ids() {
+		$list_ids = array();
+
 		try{
 			$lists_data = $this->get_api()->get_lists();
 		} catch( MB4WP_API_Exception $e ) {
@@ -529,7 +540,9 @@ class MB4WP_MailBlaze {
 
 		//get the list IDs
 		foreach ($lists_data as $list_data) {
-			$list_ids[] = $list_data->general->list_uid;
+			if( isset( $list_data->general->list_uid ) ) {
+				$list_ids[] = $list_data->general->list_uid;
+			}
 		}
 
 		// store list id's
@@ -718,7 +731,19 @@ class MB4WP_MailBlaze {
 	* @return string
 	*/
 	public function get_error_message() {
-		return $this->error_message;
+		if( is_object( $this->error_message ) && method_exists( $this->error_message, 'get_public_message' ) ) {
+			return $this->error_message->get_public_message();
+		}
+
+		if( is_object( $this->error_message ) && method_exists( $this->error_message, 'getMessage' ) ) {
+			return $this->error_message->getMessage();
+		}
+
+		if( is_array( $this->error_message ) ) {
+			return $this->readable_api_error( $this->error_message );
+		}
+
+		return (string) $this->error_message;
 	}
 
 	/**
@@ -751,7 +776,7 @@ class MB4WP_MailBlaze {
 
 		$http_code = $exception->getCode();
 		$this->error_code = $api_code !== '' ? $api_code : ( $http_code ? $http_code : 'connection_error' );
-		$this->error_message = $exception->getMessage();
+		$this->error_message = method_exists( $exception, 'get_public_message' ) ? $exception->get_public_message() : $exception->getMessage();
 		$this->log_error( sprintf( '%s: %s %s', $context, $this->error_code, $this->error_message ) );
 
 		return false;
@@ -771,6 +796,40 @@ class MB4WP_MailBlaze {
 		$this->log_error( sprintf( '%s: %s', $context, $this->error_message ) );
 
 		return false;
+	}
+
+	/**
+	* @param mixed $error
+	*
+	* @return string
+	*/
+	private function readable_api_error( $error ) {
+		if( is_object( $error ) && method_exists( $error, 'get_public_message' ) ) {
+			return $error->get_public_message();
+		}
+
+		if( is_object( $error ) ) {
+			$error = (array) $error;
+		}
+
+		if( is_array( $error ) ) {
+			$parts = array();
+			foreach( $error as $key => $value ) {
+				$text = $this->readable_api_error( $value );
+				if( $text === '' ) {
+					continue;
+				}
+				$parts[] = is_string( $key ) ? $key . ': ' . $text : $text;
+			}
+			return trim( implode( ' ', $parts ) );
+		}
+
+		$message = trim( (string) $error );
+		if( $message === '' || strcasecmp( $message, 'OK' ) === 0 ) {
+			return 'Mail Blaze returned an unreadable response.';
+		}
+
+		return $message;
 	}
 
 	/**
