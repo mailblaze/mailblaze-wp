@@ -3,6 +3,7 @@
 /**
  * @ignore
  */
+if( ! function_exists( '_mb4wp_admin_translation_notice' ) ) {
 function _mb4wp_admin_translation_notice() {
 
 	// show for every language other than the default
@@ -11,10 +12,12 @@ function _mb4wp_admin_translation_notice() {
 	}
 
 }
+}
 
 /**
  * @ignore
  */
+if( ! function_exists( '_mb4wp_admin_github_notice' ) ) {
 function _mb4wp_admin_github_notice() {
 
 	if( strpos( $_SERVER['HTTP_HOST'], 'local' ) !== 0 && ! WP_DEBUG ) {
@@ -22,12 +25,15 @@ function _mb4wp_admin_github_notice() {
 	}
 
 }
+}
 
 /**
  * @ignore
  */
+if( ! function_exists( '_mb4wp_admin_disclaimer_notice' ) ) {
 function _mb4wp_admin_disclaimer_notice() {
 
+}
 }
 
 add_action( 'mb4wp_admin_footer', '_mb4wp_admin_translation_notice' , 20);

@@ -3,7 +3,7 @@
 Plugin Name: Mail Blaze for WP
 Plugin URI: https://www.mailblaze.com/support/connect-with-wordpress
 Description: Mail Blaze the ability for your website visitors to sign up to your lists on the Mail Blaze email marketing platform.
-Version: 1.2.3
+Version: 1.3.0
 Author: Mail Blaze
 Author URI: https://www.mailblaze.com
 Text Domain: mailblaze-wp
@@ -47,10 +47,13 @@ function _mb4wp_load_plugin() {
 	}	
 
 	// bootstrap the core plugin
-	define( 'MB4WP_VERSION', '1.1.1' );
+	define( 'MB4WP_VERSION', '1.3.0' );
 	define( 'MB4WP_PLUGIN_DIR', dirname( __FILE__ ) . '/' );
 	define( 'MB4WP_PLUGIN_URL', plugins_url( '/' , __FILE__ ) );
 	define( 'MB4WP_PLUGIN_FILE', __FILE__ );
+
+	require_once MB4WP_PLUGIN_DIR . 'includes/update-checker.php';
+	mb4wp_register_update_checker();
 
 	// load autoloader if function not yet exists (for compat with sitewide autoloader)
 	if( ! function_exists( 'mb4wp' ) ) {
@@ -69,6 +72,10 @@ function _mb4wp_load_plugin() {
 	// forms
 	$mb4wp['forms'] = new MB4WP_Form_Manager();
 	$mb4wp['forms']->add_hooks();
+
+	require_once MB4WP_PLUGIN_DIR . 'includes/class-unsubscribe-shortcode.php';
+	$mb4wp['unsubscribe'] = new MB4WP_Unsubscribe_Shortcode();
+	$mb4wp['unsubscribe']->add_hooks();
 
 	// integration core
 	$mb4wp['integrations'] = new MB4WP_Integration_Manager();
@@ -99,6 +106,9 @@ function _mb4wp_load_plugin() {
 
 			$forms_admin = new MB4WP_Forms_Admin( $messages, $mailblaze );
 			$forms_admin->add_hooks();
+
+			$subscribers_admin = new MB4WP_Admin_Subscribers( $messages, $mailblaze, $admin_tools );
+			$subscribers_admin->add_hooks();
 
 			$integrations_admin = new MB4WP_Integration_Admin( $mb4wp['integrations'], $messages, $mailblaze );
 			$integrations_admin->add_hooks();

@@ -2,8 +2,8 @@
 Contributors: Mail Blaze
 Tags: mailblaze, email marketing, subscribe, contact form, newsletter
 Requires at least: 4.1
-Tested up to: 4.9.6
-Stable tag: 1.2.3
+Tested up to: 6.8
+Stable tag: 1.3.0
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 Requires PHP: 5.2.4
@@ -49,9 +49,11 @@ If you are not yet using Mail Blaze, create an account here: http://mailblaze.co
 == Installation ==
 
 #### Installing the plugin
-1. In your WordPress admin panel, go to *Plugins > Add New*. Click on the *Upload Plugin* button and upload mailblaze-for-wp.zip.
+1. In your WordPress admin panel, go to *Plugins > Add New*. Click on the *Upload Plugin* button and upload mailblaze-wp.zip.
 2. Activate the plugin
 3. Set [your API key](https://control.mailblaze.com/customer/index.php/api-keys/index) in the plugin settings.
+
+Sites on 1.2.3 or older, including installs whose folder is mailblaze-wp-master from the GitHub archive ZIP, need one manual install of mailblaze-wp.zip. Deactivate the old copy, remove the old folder if WordPress leaves it in place, then upload and activate the new ZIP. Settings, forms, and the API key stay in the WordPress database. After 1.3.0 is active, later updates arrive inside WordPress.
 
 #### Configuring Sign-Up Form(s)
 1. Go to *Mail Blaze > Forms*
@@ -130,7 +132,21 @@ We recommend the [Boxzilla pop-up plugin](https://wordpress.org/plugins/boxzilla
 Please take a look at the [Mail Blaze support page](https://www.mailblaze.com/support).
 
 
-== Changelog == 
+== Changelog ==
+
+= 1.3.0 =
+* Fixed the form unsubscribe action and made account-level unsubscribe the default. List-level unsubscribe remains available in form settings.
+* Added the WP Admin Mail Blaze → Subscribers screen for lookup, list status, unsubscribe, add to list, and editing subscriber name and custom fields.
+* Added the [mb4wp_unsubscribe] shortcode with a configurable confirmation message. Instant unsubscribe is the default. Nonce, honeypot, and per-IP and per-email rate limits stay on.
+* Added automatic plugin updates from GitHub releases. WordPress View details shows this changelog, and the normal plugin auto-update toggle applies, including on Multisite.
+* If a list is set to add unsubscribers to the blacklist, a list-level unsubscribe behaves like an account-level unsubscribe for that address.
+* Sites on 1.2.3 or older need one manual install of mailblaze-wp.zip to gain automatic updates. After that, updates arrive inside WordPress.
+* Editing a subscriber from Mail Blaze → Subscribers saves the changed fields, shows a success notice, and reloads the updated details. API rejections show the Mail Blaze error instead of a generic HTTP status.
+* Add to list explains when Mail Blaze returns an unreadable response.
+* Subscriber search requires an email address and shows an inline error when the address is blank.
+* Unsubscribe settings load Mail Blaze lists on that tab, including a Renew Mail Blaze lists button.
+* The [mb4wp_unsubscribe] form names the target list, notes when that list blacklists unsubscribers, keeps the form available so another address can be submitted, and uses enumeration-safe confirmation copy.
+* Subscriber statuses use plain labels. Edit details includes Cancel. The unsubscribe button has a 44px minimum height.
 
 
 

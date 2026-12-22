@@ -30,6 +30,14 @@ class MB4WP_MailBlaze_List {
 	public $subscriber_count = 0;
 
 	/**
+	 * Mail Blaze list setting. "yes" adds unsubscribers to the account blacklist.
+	 * Empty means the public list payload did not include the setting.
+	 *
+	 * @var string
+	 */
+	public $subscriber_unsubscribe_blacklist = '';
+
+	/**
 	 * @var MB4WP_MailBlaze_Merge_Field[]
 	 */
 	public $merge_fields = array();

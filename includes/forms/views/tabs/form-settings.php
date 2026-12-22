@@ -37,6 +37,22 @@
 	</tr>
 
 	<tr valign="top">
+		<th scope="row"><?php _e( 'Unsubscribe scope', 'mailblaze-for-wp' ); ?></th>
+		<td class="nowrap">
+			<?php $unsubscribe_scope = isset( $opts['unsubscribe_scope'] ) ? $opts['unsubscribe_scope'] : 'account'; ?>
+			<label>
+				<input type="radio" name="mb4wp_form[settings][unsubscribe_scope]" value="account" <?php checked( $unsubscribe_scope, 'account' ); ?> />&rlm;
+				<?php _e( 'Account level', 'mailblaze-for-wp' ); ?>
+			</label> &nbsp;
+			<label>
+				<input type="radio" name="mb4wp_form[settings][unsubscribe_scope]" value="list" <?php checked( $unsubscribe_scope, 'list' ); ?> />&rlm;
+				<?php _e( 'Selected lists only', 'mailblaze-for-wp' ); ?>
+			</label>
+			<p class="help"><?php _e( 'Used when this form unsubscribes a visitor. Account level is the default and unsubscribes the address from every list. Selected lists only affects the lists chosen above. If a list is set to add unsubscribers to the blacklist, list-level unsubscribe behaves like account-level for that address.', 'mailblaze-for-wp' ); ?></p>
+		</td>
+	</tr>
+
+	<tr valign="top">
 		<th scope="row"><?php _e( 'Update existing subscribers?', 'mailblaze-for-wp' ); ?></th>
 		<td class="nowrap">
 			<label>
