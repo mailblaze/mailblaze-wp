@@ -8,3 +8,15 @@ pipelines:
             - git push github master
           services:
             - docker
+      - step:
+          name: Publish GitHub Release v1.3.0
+          script:
+            - apt-get update && apt-get install -y --no-install-recommends python3
+            - bash scripts/publish-github-release-v1.3.0.sh
+  custom:
+    publish-github-release-v1-3-0:
+      - step:
+          name: Publish GitHub Release v1.3.0
+          script:
+            - apt-get update && apt-get install -y --no-install-recommends python3
+            - bash scripts/publish-github-release-v1.3.0.sh
