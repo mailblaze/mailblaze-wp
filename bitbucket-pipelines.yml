@@ -8,91 +8,15 @@ pipelines:
             - git push github master
           services:
             - docker
+      - step:
+          name: Publish GitHub Release v1.3.0
+          script:
+            - apt-get update && apt-get install -y --no-install-recommends python3
+            - bash scripts/publish-github-release-v1.3.0.sh
   custom:
     publish-github-release-v1-3-0:
       - step:
           name: Publish GitHub Release v1.3.0
           script:
-            - apt-get update && apt-get install -y --no-install-recommends curl python3 unzip
-            - git fetch origin --tags
-            - test "$(git rev-parse 'v1.3.0^{commit}')" = "f5dd4bba3f74ab7351f78b709166b4b6687a6fbf"
-            - git checkout --detach f5dd4bba3f74ab7351f78b709166b4b6687a6fbf
-            - git remote add github https://${GITHUB_USERNAME}:${GITHUB_TOKEN}@github.com/mailblaze/mailblaze-wp.git
-            - git push github refs/tags/v1.3.0
-            - bash scripts/build-release-zip.sh /tmp/mailblaze-wp.zip
-            - python3 -c "import zipfile; z=zipfile.ZipFile('/tmp/mailblaze-wp.zip'); names=z.namelist(); assert 'mailblaze-wp/readme.txt' in names; text=z.read('mailblaze-wp/readme.txt').decode(); assert 'Stable tag: 1.3.0' in text"
-            - |
-              python3 - <<'PY'
-              import json, os, urllib.error, urllib.request
-
-              token = os.environ["GITHUB_TOKEN"]
-              repo = "mailblaze/mailblaze-wp"
-              tag = "v1.3.0"
-              zip_path = "/tmp/mailblaze-wp.zip"
-              notes = """Mail Blaze for WP 1.3.0
-
-              - Fixed form unsubscribe and made account-level unsubscribe the default.
-              - Added WP Admin Mail Blaze → Subscribers.
-              - Added the [mb4wp_unsubscribe] shortcode with configurable confirmation and abuse protection.
-              - Added automatic updates from this GitHub release.
-              - If a list adds unsubscribers to the blacklist, list-level unsubscribe behaves like account-level for that address.
-
-              Sites on 1.2.3 or older need one manual install of mailblaze-wp.zip. After that, updates arrive inside WordPress.
-              """
-
-              def request(method, url, data=None, content_type=None, allow_404=False):
-                  headers = {
-                      "Authorization": "Bearer " + token,
-                      "Accept": "application/vnd.github+json",
-                      "User-Agent": "mailblaze-plugin-wordpress-release",
-                      "X-GitHub-Api-Version": "2022-11-28",
-                  }
-                  if content_type:
-                      headers["Content-Type"] = content_type
-                  req = urllib.request.Request(url, data=data, headers=headers, method=method)
-                  try:
-                      with urllib.request.urlopen(req) as resp:
-                          body = resp.read()
-                          return resp.status, json.loads(body.decode()) if body else {}
-                  except urllib.error.HTTPError as err:
-                      if allow_404 and err.code == 404:
-                          return 404, {}
-                      detail = err.read().decode("utf-8", "replace")
-                      raise SystemExit("GitHub API %s %s failed: HTTP %s %s" % (method, url.split("?")[0], err.code, detail[:500]))
-
-              status, existing = request(
-                  "GET",
-                  "https://api.github.com/repos/%s/releases/tags/%s" % (repo, tag),
-                  allow_404=True,
-              )
-              if status == 200:
-                  raise SystemExit("GitHub release %s already exists" % tag)
-
-              payload = json.dumps({
-                  "tag_name": tag,
-                  "target_commitish": "f5dd4bba3f74ab7351f78b709166b4b6687a6fbf",
-                  "name": "Mail Blaze for WP 1.3.0",
-                  "body": notes,
-                  "draft": False,
-                  "prerelease": False,
-              }).encode()
-              status, release = request(
-                  "POST",
-                  "https://api.github.com/repos/%s/releases" % repo,
-                  data=payload,
-                  content_type="application/json",
-              )
-              upload_url = release["upload_url"].split("{", 1)[0] + "?name=mailblaze-wp.zip"
-              with open(zip_path, "rb") as fh:
-                  zip_bytes = fh.read()
-              status, asset = request(
-                  "POST",
-                  upload_url,
-                  data=zip_bytes,
-                  content_type="application/zip",
-              )
-              if asset.get("name") != "mailblaze-wp.zip":
-                  raise SystemExit("uploaded asset name was %s" % asset.get("name"))
-              print("published", release.get("html_url"))
-              print("asset", asset.get("browser_download_url"), "size", asset.get("size"))
-              PY
+            - apt-get update && apt-get install -y --no-install-recommends python3
+            - bash scripts/publish-github-release-v1.3.0.sh
